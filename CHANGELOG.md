@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.1] - 2026-12-16
+
+### Fixed
+- **GAIA lifecycle status** - Show started GAIA as green `running`, independently of its tick mode, which is displayed separately. Read session, channel, and sensory-buffer metrics from the daemon response.
+- **GAIA stopped and failed responses** - Preserve HTTP status and response bodies so the daemon's `503` with `started: false` displays `stopped`. Failed refreshes replace stale status with `unavailable`; malformed successful payloads display `unknown` rather than assuming GAIA stopped.
+
 ## [2.5.0] - 2026-08-04
 
 ### Added

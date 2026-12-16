@@ -59,12 +59,12 @@ struct GaiaTab: View {
                 .foregroundColor(TerminalTheme.textDim)
 
             if let status {
-                let color = status.state == "active" ? TerminalTheme.green : TerminalTheme.gray
+                let color = status.state.color
                 HStack(spacing: 4) {
                     Circle()
                         .fill(color)
                         .frame(width: 6, height: 6)
-                    Text(status.state)
+                    Text(status.state.rawValue)
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .foregroundColor(color)
                 }
@@ -102,14 +102,20 @@ struct GaiaTab: View {
         HoverCard {
             VStack(alignment: .leading, spacing: 0) {
                 LLMTabHelpers.sectionLabel("STATUS")
-                LLMTabHelpers.kv("state", status.state)
-                LLMTabHelpers.kvDivider
-                LLMTabHelpers.kv("sessions", "\(status.activeSessions)")
-                LLMTabHelpers.kvDivider
-                LLMTabHelpers.kv("channels", status.channels.joined(separator: ", "))
-                if !status.bufferSize.isEmpty {
+                LLMTabHelpers.kv("state", status.state.rawValue)
+                if status.state == .running {
+                    if let tickMode = status.tickMode {
+                        LLMTabHelpers.kvDivider
+                        LLMTabHelpers.kv("tick mode", tickMode)
+                    }
                     LLMTabHelpers.kvDivider
-                    LLMTabHelpers.kv("buffer", status.bufferSize)
+                    LLMTabHelpers.kv("sessions", "\(status.activeSessions)")
+                    LLMTabHelpers.kvDivider
+                    LLMTabHelpers.kv("channels", status.channels.joined(separator: ", "))
+                    if !status.bufferSize.isEmpty {
+                        LLMTabHelpers.kvDivider
+                        LLMTabHelpers.kv("buffer", status.bufferSize)
+                    }
                 }
             }
         }
@@ -310,9 +316,7 @@ struct GaiaTab: View {
             error = "Failed to load GAIA settings — is the daemon running?"
         }
 
-        if stResult.ok, let dict = stResult.data as? [String: Any] {
-            status = GaiaStatus.from(dict)
-        }
+        status = GaiaStatus.from(stResult)
 
         hasLoaded = true
         isLoading = false
@@ -333,34 +337,47 @@ struct GaiaTab: View {
 // MARK: - GAIA Status Model
 
 struct GaiaStatus {
-    let state: String
+    enum State: String {
+        case running, stopped, unknown, unavailable
+
+        var color: Color {
+            switch self {
+            case .running: return TerminalTheme.green
+            case .stopped: return TerminalTheme.gray
+            case .unknown: return TerminalTheme.yellow
+            case .unavailable: return TerminalTheme.red
+            }
+        }
+    }
+
+    let state: State
+    let tickMode: String?
     let activeSessions: Int
     let channels: [String]
     let bufferSize: String
 
-    static func from(_ dict: [String: Any]) -> GaiaStatus {
-        // /api/gaia/status returns { started: Bool, mode: String, tick_mode: String, ... }
-        // Derive display state from the actual fields present in the response.
-        let isStarted = dict["started"] as? Bool ?? false
-        let tickMode = dict["tick_mode"] as? String ?? ""
-        let state: String
-        if !isStarted {
-            state = "stopped"
-        } else if tickMode == "active" {
-            state = "active"
+    static func from(_ response: DaemonAPI.Response) -> GaiaStatus {
+        let dict = response.data as? [String: Any] ?? [:]
+        let started = dict["started"] as? Bool
+        let state: State
+        if response.ok {
+            state = started.map { $0 ? .running : .stopped } ?? .unknown
+        } else if response.statusCode == 503, started == false {
+            state = .stopped
         } else {
-            state = tickMode.isEmpty ? "running" : tickMode
+            state = .unavailable
         }
 
         return GaiaStatus(
             state: state,
-            activeSessions: dict["active_sessions"] as? Int ?? dict["sessions"] as? Int ?? 0,
-            channels: dict["channels"] as? [String] ?? dict["active_channels"] as? [String] ?? [],
-            bufferSize: (dict["sensory_buffer"] as? [String: Any]).map { sb in
-                let depth = sb["depth"] as? Int ?? 0
-                let maxCap = sb["max_capacity"] as? Int ?? 1000
-                return "\(depth)/\(maxCap)"
-            } ?? (dict["buffer_size"] as? String ?? "")
+            tickMode: state == .running ? dict["tick_mode"] as? String : nil,
+            activeSessions: dict["sessions"] as? Int ?? 0,
+            channels: dict["active_channels"] as? [String] ?? [],
+            bufferSize: (dict["sensory_buffer"] as? [String: Any]).map { buffer in
+                guard let depth = buffer["depth"] as? Int else { return "" }
+                guard let capacity = buffer["max_capacity"] as? Int else { return "\(depth) items" }
+                return "\(depth)/\(capacity)"
+            } ?? ""
         )
     }
 }
