@@ -56,6 +56,8 @@ A native window with eleven persistent sidebar destinations:
 
 The Updates destination persists the **auto-update gems**, **auto-upgrade cli**, and **restart daemon** controls. Automatic CLI and gem work runs in order and restarts the daemon once after successful updates when enabled.
 
+The GAIA destination shows lifecycle separately from tick mode: green **running** means `started: true`, including dormant ticks. **Stopped** requires an explicit `started: false` response (HTTP 200 or 503); failed requests show **unavailable**, and successful responses missing a valid lifecycle flag show **unknown**. Refresh updates the status and sensory-buffer depth/capacity.
+
 ### Client Routing
 
 The Routing destination lets you route Claude Code, Codex, and Kai through the LegionIO daemon with a single click:
@@ -168,7 +170,7 @@ On push to `main`:
 5. Creates DMG and GitHub release
 6. Updates `LegionIO/homebrew-tap` Cask formula
 
-PRs run `swift build` and enforce VERSION + CHANGELOG bumps.
+PRs run `swift build` and `swift test` and enforce VERSION + CHANGELOG bumps. The explicit CodeQL workflow scans Swift and GitHub Actions on all PRs targeting `main` (including forks), pushes to `main`, and weekly. Repository CodeQL default setup must remain disabled when using this workflow.
 
 ## Relationship to Kai
 
