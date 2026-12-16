@@ -170,7 +170,7 @@ On push to `main`:
 5. Creates DMG and GitHub release
 6. Updates `LegionIO/homebrew-tap` Cask formula
 
-PRs run `swift build` and enforce VERSION + CHANGELOG bumps.
+PRs run `swift build` and `swift test` and enforce VERSION + CHANGELOG bumps. The explicit CodeQL workflow scans Swift and GitHub Actions on all PRs targeting `main` (including forks), pushes to `main`, and weekly. Repository CodeQL default setup must remain disabled when using this workflow.
 
 ## Relationship to Kai
 

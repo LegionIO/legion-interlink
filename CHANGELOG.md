@@ -5,6 +5,7 @@
 ### Fixed
 - **GAIA lifecycle status** - Show started GAIA as green `running`, independently of its tick mode, which is displayed separately. Read session, channel, and sensory-buffer metrics from the daemon response.
 - **GAIA stopped and failed responses** - Preserve HTTP status and response bodies so the daemon's `503` with `started: false` displays `stopped`. Failed refreshes replace stale status with `unavailable`; malformed successful payloads display `unknown` rather than assuming GAIA stopped.
+- **Fork PR security scanning** - Use an explicit CodeQL workflow for Swift and GitHub Actions so fork pull requests receive the required security check, while retaining main-branch and weekly scans.
 
 ## [2.5.0] - 2026-08-04
 
